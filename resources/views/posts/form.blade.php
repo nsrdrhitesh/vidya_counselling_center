@@ -3,7 +3,7 @@
 @section('description','A considered story begins with a little space to write.')
 @section('breadcrumbs')<a href="{{ route('blogs.index') }}">Blogs</a><span>/</span>{{ $post->exists?'Edit':'Create' }}@endsection
 @push('styles')<link rel="stylesheet" href="{{ asset('vendor/quill/quill.snow.css') }}">@endpush
-@push('scripts')<script defer src="{{ asset('vendor/quill/quill.js') }}"></script><script defer src="{{ asset('js/editor.js') }}"></script>@endpush
+@push('scripts')<script defer src="{{ asset('vendor/quill/quill.js') }}"></script><script defer src="{{ asset('js/editor.js') }}?v=20261204.2"></script>@endpush
 @section('actions') @if($post->exists)<a class="button" href="{{ route('blogs.show',$post) }}">View details</a><a class="button" target="_blank" rel="noopener" href="{{ route('blogs.preview',$post) }}">Preview saved post ↗</a>@endif
 @endsection
 @section('content')

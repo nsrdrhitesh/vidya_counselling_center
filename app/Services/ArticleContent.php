@@ -14,25 +14,67 @@ class ArticleContent
             ->allowElement('a',['href','title','target','rel'])->allowLinkSchemes(['https','http','mailto'])
             ->allowMediaSchemes(['https','http'])->allowRelativeMedias()->allowRelativeLinks()
             ->forceAttribute('a','rel','nofollow noopener noreferrer')->forceAttribute('img','loading','lazy')
-            ->dropElement('script')->dropElement('style')->dropElement('iframe')->dropElement('object')->dropElement('form')->dropElement('h1');
+            ->dropElement('script')->dropElement('style')->dropElement('iframe')->dropElement('object')->dropElement('form')->blockElement('h1');
         $clean=(new HtmlSanitizer($config))->sanitize($html);
-        $dom=new \DOMDocument();
-        libxml_use_internal_errors(true);
-        $dom->loadHTML('<?xml encoding="utf-8" ?><div id="article-root">'.$clean.'</div>', LIBXML_HTML_NOIMPLIED|LIBXML_HTML_NODEFDTD);
+        $dom=$this->document($clean);
+        $this->normalizeSpaces($dom);
         foreach(iterator_to_array($dom->getElementsByTagName('img')) as $image) {
             $path=parse_url($image->getAttribute('src'),PHP_URL_PATH);
             $host=parse_url($image->getAttribute('src'),PHP_URL_HOST);
-            if (($host && $host!==parse_url(config('app.url'),PHP_URL_HOST)) || !preg_match('~^/media/([a-f0-9]{40}\.(?:jpg|png|webp))$~',$path??'', $m) || !($media=\App\Models\Media::where('filename',$m[1])->first())) {
+            $filename = basename($path ?? '');
+            if (($host && $host!==parse_url(config('app.url'),PHP_URL_HOST)) || $path !== '/media/'.$filename
+                || !preg_match(\App\Models\Media::FILENAME_PATTERN, $filename)
+                || !($media=\App\Models\Media::where('filename',$filename)->first())) {
                 $image->parentNode->removeChild($image); continue;
             }
             $image->setAttribute('src',$media->url); $image->setAttribute('width',(string)$media->width); $image->setAttribute('height',(string)$media->height);
         }
         $n=0;
         foreach((new \DOMXPath($dom))->query('//h2|//h3|//h4') as $heading) $heading->setAttribute('id','section-'.(++$n));
-        $root=$dom->getElementById('article-root'); $out='';
-        if($root) foreach($root->childNodes as $child) $out.=$dom->saveHTML($child);
-        libxml_clear_errors();
-        return $out;
+        return $this->contents($dom);
+    }
+
+    public function render(string $sanitizedHtml): string
+    {
+        $dom = $this->document($sanitizedHtml);
+        $this->normalizeSpaces($dom);
+
+        foreach (iterator_to_array($dom->getElementsByTagName('table')) as $table) {
+            $region = $dom->createElement('div');
+            $region->setAttribute('class', 'article-table-scroll');
+            $region->setAttribute('role', 'region');
+            $region->setAttribute('aria-label', 'Scrollable article table');
+            $region->setAttribute('tabindex', '0');
+            $table->parentNode->replaceChild($region, $table);
+            $region->appendChild($table);
+        }
+
+        return $this->contents($dom);
+    }
+
+    private function document(string $html): \DOMDocument
+    {
+        $dom = new \DOMDocument();
+        $dom->loadHTML('<?xml encoding="utf-8" ?><div id="article-root">'.$html.'</div>',
+            LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_NONET);
+        return $dom;
+    }
+
+    private function normalizeSpaces(\DOMDocument $dom): void
+    {
+        $xpath = new \DOMXPath($dom);
+        foreach ($xpath->query('//text()[not(ancestor::pre or ancestor::code)]') as $text) {
+            $text->nodeValue = str_replace(["\u{00A0}", "\u{202F}"], ' ', $text->nodeValue);
+        }
+    }
+
+    private function contents(\DOMDocument $dom): string
+    {
+        $output = '';
+        foreach ($dom->getElementById('article-root')->childNodes as $child) {
+            $output .= $dom->saveHTML($child);
+        }
+        return $output;
     }
     public function toc(string $html): array {
         preg_match_all('~<h([234]) id="([^"]+)">(.*?)</h[234]>~su',$html,$matches,PREG_SET_ORDER);

@@ -4,9 +4,38 @@ if(!window.Quill){status.textContent='The editor could not load. Reload before e
 const BlockEmbed=Quill.import('blots/block/embed');
 class Figure extends BlockEmbed{static blotName='figure';static tagName='figure';static create(value){const node=super.create(),img=document.createElement('img');img.src=value.url;img.alt=value.alt||'';if(value.width)img.width=value.width;if(value.height)img.height=value.height;node.append(img);if(value.caption){const cap=document.createElement('figcaption');cap.textContent=value.caption;node.append(cap)}return node}static value(node){const img=node.querySelector('img');return {url:img?.getAttribute('src'),alt:img?.alt||'',width:img?.width,height:img?.height,caption:node.querySelector('figcaption')?.textContent||''}}}
 class Rule extends BlockEmbed{static blotName='divider';static tagName='hr'}Quill.register(Figure);Quill.register(Rule);
-const quill=new Quill('#rich-editor',{theme:'snow',placeholder:'Start with a thoughtful introduction…',formats:['header','bold','italic','underline','list','blockquote','link','figure','divider'],modules:{toolbar:[[{header:[2,3,4,false]}],['bold','italic','underline'],[{list:'ordered'},{list:'bullet'}],['blockquote','link'],['clean']],history:{delay:800,maxStack:100,userOnly:true}}});
+const tableElements = new Set(['TABLE','CAPTION','COLGROUP','COL','THEAD','TBODY','TFOOT','TR','TH','TD','P','BR','STRONG','B','EM','I','U','S','UL','OL','LI','A','CODE']);
+function copyTableNode(node) {
+    if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.textContent);
+    if (node.nodeType !== Node.ELEMENT_NODE || !tableElements.has(node.tagName)) {
+        return document.createTextNode(node.textContent || '');
+    }
+    const clean = document.createElement(node.tagName.toLowerCase());
+    for (const attribute of ['colspan','rowspan','span','scope','headers','id']) {
+        const value = node.getAttribute(attribute);
+        if (value) clean.setAttribute(attribute, value);
+    }
+    if (node.tagName === 'A') {
+        const href = node.getAttribute('href') || '';
+        if (/^(https?:\/\/|mailto:|\/(?!\/)|#)/i.test(href)) clean.setAttribute('href', href);
+    }
+    for (const child of node.childNodes) clean.append(copyTableNode(child));
+    return clean;
+}
+class ArticleTable extends BlockEmbed {
+    static blotName = 'article-table';
+    static tagName = 'table';
+    static create(value) {
+        const incoming = new DOMParser().parseFromString(value, 'text/html').querySelector('table');
+        return incoming ? copyTableNode(incoming) : super.create();
+    }
+    static value(node) { return copyTableNode(node).outerHTML; }
+}
+Quill.register(ArticleTable, true);
+const quill=new Quill('#rich-editor',{theme:'snow',placeholder:'Start with a thoughtful introduction…',formats:['header','bold','italic','underline','list','blockquote','link','figure','divider','article-table'],modules:{toolbar:[[{header:[2,3,4,false]}],['bold','italic','underline'],[{list:'ordered'},{list:'bullet'}],['blockquote','link'],['clean']],history:{delay:800,maxStack:100,userOnly:true}}});
 quill.clipboard.addMatcher('FIGURE',(node)=>{const img=node.querySelector('img');return img?new (Quill.import('delta'))().insert({figure:Figure.value(node)}):new (Quill.import('delta'))()});
 quill.clipboard.addMatcher('IMG',(node)=>new (Quill.import('delta'))().insert({figure:{url:node.getAttribute('src'),alt:node.getAttribute('alt')||'',width:node.width,height:node.height}}));
+quill.clipboard.addMatcher('TABLE', node => new (Quill.import('delta'))().insert({'article-table': ArticleTable.value(node)}));
 quill.clipboard.addMatcher('HR',()=>new (Quill.import('delta'))().insert({divider:true}));
 // The saved semantic HTML is server-sanitized; Delta is retained as an editable representation.
 quill.setContents(quill.clipboard.convert({html:html.value}),'silent');

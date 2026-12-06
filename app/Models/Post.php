@@ -22,5 +22,10 @@ class Post extends Model
     public function getEffectiveStatusAttribute(): string { return $this->trashed() ? 'trash' : ($this->isPublic() ? 'published' : $this->status); }
     public function getPublicUrlAttribute(): string { return url('/blog/'.$this->slug); }
     public function getCanonicalAttribute(): string { return $this->canonical_url ?: $this->public_url; }
+    public function getReadingMinutesAttribute(): int
+    {
+        $text = html_entity_decode(strip_tags($this->body_html ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        return max(1, (int) ceil(preg_match_all('/[^\s\p{Z}]+/u', $text) / 200));
+    }
     public function getDescriptionAttribute(): string { return $this->seo_description ?: ($this->excerpt ?: \Illuminate\Support\Str::limit(strip_tags($this->body_html ?? ''),155)); }
 }
