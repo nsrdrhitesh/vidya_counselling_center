@@ -1,6 +1,6 @@
 
 @if(isset($assignedFaqs)&&$assignedFaqs->isNotEmpty())<section class="section container faqs"><div class="section-heading"><p class="eyebrow">A LITTLE CLARITY</p><h2>Questions you may have</h2></div><div class="faq-list">
-@foreach($assignedFaqs as $faq)<details><summary>{{ $faq->question }}<span aria-hidden="true">+</span></summary><div class="prose">{!! $faq->answer_html !!}</div></details>
+@foreach($assignedFaqs as $faq)<details><summary>{{ $faq->question }}<span aria-hidden="true">+</span></summary><x-article-content class="prose" :html="$faq->answer_html" /></details>
 @endforeach</div></section>
 @if(($website['faq_schema_enabled']??'0')==='1'&&$currentPublicPage)
 @php($canonicalFaqs=$assignedFaqs->where('schema_page_id',$currentPublicPage->id))

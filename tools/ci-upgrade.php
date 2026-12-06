@@ -12,7 +12,10 @@ DB::table('comments')->insert(['id'=>53,'post_id'=>73,'name'=>'Previous reader',
 if(getenv('DB_DATABASE')==='vidya_import')exit;
 $before=DB::table('users')->where('id',41)->first();$sql=[];
 DB::listen(function($query)use(&$sql){if(preg_match('/^\s*(create|alter|insert|update|delete)\b/i',$query->sql))$sql[]=$query->toRawSql().';';});
-Artisan::call('migrate',['--force'=>true]);
+Artisan::call('migrate',['--force'=>true,'--path'=>[
+ 'database/migrations/2026_11_07_000001_add_public_centre_modules.php',
+ 'database/migrations/2026_11_07_000002_seed_verified_centre_content.php',
+]]);
 file_put_contents(__DIR__.'/../build/upgrade-20261107.sql',"-- Additive upgrade from R2 five-migration baseline. Back up first. DDL may auto-commit.\n".implode("\n",$sql)."\n");
 $after=DB::table('users')->where('id',41)->first();
 if($after->password!==$before->password||$after->email!==$before->email||$after->role!=='administrator'||!$after->active||DB::table('posts')->where('id',73)->value('body_html')!=='<p>Preserved previous release article.</p>'||DB::table('comments')->where('id',53)->value('body')!=='Preserved previous release comment.'||!DB::table('public_pages')->where('reference','post:73')->exists())throw new RuntimeException('Previous release preservation failed.');

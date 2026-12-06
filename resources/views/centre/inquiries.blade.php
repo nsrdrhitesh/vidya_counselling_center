@@ -10,7 +10,7 @@
 @foreach($staff as $person)<option value="{{ $person->id }}" 
 @selected(request('assigned_to')==$person->id)>{{ $person->name }}</option>
 @endforeach</select></label><label>Reference<input name="reference" value="{{ request('reference') }}" placeholder="VCC-…" maxlength="20"></label>
-@foreach(['interest'=>['Mental Health','Marriage and Family Counseling'],'session_preference'=>['In-person','Online','No preference / Help me decide'],'source'=>['consultation_form','lets_talk']] as $key=>$choices)<label>{{ ucfirst(str_replace('_',' ',$key)) }}<select name="{{ $key }}"><option value="">Any</option>
+@foreach(['interest'=>\App\Models\Inquiry::INTERESTS,'session_preference'=>['In-person','Online','No preference / Help me decide'],'source'=>['consultation_form','lets_talk']] as $key=>$choices)<label>{{ ucfirst(str_replace('_',' ',$key)) }}<select name="{{ $key }}"><option value="">Any</option>
 @foreach($choices as $choice)<option 
 @selected(request($key)===$choice)>{{ $choice }}</option>
 @endforeach</select></label>
