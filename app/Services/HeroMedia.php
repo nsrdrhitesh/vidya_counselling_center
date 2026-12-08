@@ -46,7 +46,7 @@ class HeroMedia
             return;
         }
 
-        foreach (['posts', 'services', 'client_stories'] as $table) {
+        foreach (['posts', 'services', 'client_stories', 'social_initiatives'] as $table) {
             if (DB::table($table)->where('media_id', $id)->exists()) {
                 return;
             }

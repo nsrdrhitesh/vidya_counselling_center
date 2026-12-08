@@ -4,6 +4,7 @@ use App\Http\Controllers\{AuthController,AdminController,UserController,PostCont
 Route::get('/',[\App\Http\Controllers\CentreController::class,'home'])->name('home');
 Route::get('/services',[\App\Http\Controllers\CentreController::class,'services'])->name('services');
 Route::get('/services/{slug}',[\App\Http\Controllers\CentreController::class,'service'])->name('service');
+Route::get('/social-initiatives/{slug}', [\App\Http\Controllers\SocialInitiativeController::class, 'detail'])->name('initiative');
 Route::get('/our-story',[\App\Http\Controllers\CentreController::class,'story'])->name('our-story');
 Route::get('/client-stories',[\App\Http\Controllers\CentreController::class,'stories'])->name('client-stories');
 Route::get('/reviews',[\App\Http\Controllers\CentreController::class,'reviews'])->name('reviews');
@@ -26,6 +27,8 @@ Route::middleware(['auth','staff'])->prefix('admin')->group(function(){
  Route::resource('faqs',\App\Http\Controllers\FaqController::class);
  Route::resource('inquiries',\App\Http\Controllers\InquiryController::class)->only(['index','show','update','destroy']);
  Route::middleware('admin')->group(function(){
+ Route::resource('social-initiatives', \App\Http\Controllers\SocialInitiativeController::class)
+     ->parameters(['social-initiatives' => 'initiative'])->except('show')->names('initiatives-admin');
  Route::post('/inquiries/{inquiry}/restore',[\App\Http\Controllers\InquiryController::class,'restore'])->name('inquiries.restore');
  Route::post('/inquiries/{inquiry}/redact',[\App\Http\Controllers\InquiryController::class,'redact'])->name('inquiries.redact');
  Route::post('/stories/{story}/restore',[\App\Http\Controllers\StoryController::class,'restore'])->name('stories.restore');
