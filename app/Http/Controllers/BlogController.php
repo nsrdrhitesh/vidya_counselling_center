@@ -21,7 +21,9 @@ class BlogController extends Controller {
     public function preview(Post $blog) { Gate::authorize('view',$blog); return $this->article($blog->load(['author','category','tags','media']),true); }
     private function article(Post $post,bool $preview) {
         $related=Post::eligible()->where('id','!=',$post->id)->where(fn($q)=>$q->where('category_id',$post->category_id)->orWhereHas('tags',fn($q)=>$q->whereIn('tags.id',$post->tags->pluck('id'))))->with(['media','author'])->limit(3)->get();
-        $comments=$post->comments()->where('status','approved')->latest()->paginate(20,['id','post_id','name','body','created_at']);
+        $comments = $post->comments_enabled
+            ? $post->comments()->where('status', 'approved')->latest()->paginate(20, ['id', 'post_id', 'name', 'body', 'created_at'])
+            : null;
         $toc=app(ArticleContent::class)->toc($post->body_html??'');
         $schema=$preview?null:app(ArticleSchema::class)->encoded($post);
         $services = Service::eligible()->orderBy('display_order')->get(['id', 'name', 'slug']);
