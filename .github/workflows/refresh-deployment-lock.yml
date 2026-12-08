@@ -1,0 +1,30 @@
+name: Refresh deployment dependency lock
+on:
+  push:
+    branches: [codex/deployment-refresh-20261207]
+permissions:
+  contents: read
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: ctype, curl, dom, fileinfo, gd, mbstring, openssl, pdo_mysql, pdo_sqlite, tokenizer, xml, zip
+          tools: composer:v2
+          coverage: none
+      - name: Resolve security patches within existing version constraints
+        run: |
+          composer update laravel/framework 'symfony/*' --with-all-dependencies --minimal-changes --no-install --no-scripts --no-interaction --prefer-dist
+          composer validate --strict
+          composer audit --locked
+      - uses: actions/upload-artifact@v7
+        with:
+          name: reviewed-composer-lock
+          path: composer.lock
+          retention-days: 3
