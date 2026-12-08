@@ -21,7 +21,45 @@
     @empty
         <p><a class="text-link" href="{{ route('services') }}">Explore counseling and assessment services</a></p>
     @endforelse
-</aside><div class="share-links"><strong>Share this article</strong><a href="https://www.facebook.com/sharer/sharer.php?u={{ rawurlencode($post->public_url) }}" rel="noopener noreferrer" target="_blank">Facebook ↗</a><a href="https://www.linkedin.com/sharing/share-offsite/?url={{ rawurlencode($post->public_url) }}" rel="noopener noreferrer" target="_blank">LinkedIn ↗</a><a href="mailto:?subject={{ rawurlencode($post->title) }}&body={{ rawurlencode($post->public_url) }}">Email ↗</a></div>
-<section id="comments" class="public-comments"><h2>A space for conversation</h2><x-feedback/>@forelse($comments as $comment)<article><strong>{{ $comment->name }}</strong><time datetime="{{ $comment->created_at->toIso8601String() }}">{{ $comment->created_at->timezone('Asia/Kolkata')->format('d M Y') }}</time><p>{{ $comment->body }}</p></article>@empty<p>No approved comments yet.</p>@endforelse{{ $comments->links() }}@if($post->comments_enabled&&!$preview)<form method="post" action="{{ route('blog.comment',$post->slug) }}">@csrf<h3>Leave a comment</h3><p class="comment-notice">Please do not post sensitive personal or clinical details. Comments are reviewed before appearing. Your email stays private.</p><div class="field-grid"><label>Your name<input name="name" required maxlength="100" autocomplete="name" value="{{ old('name') }}"></label><label>Email (not published)<input name="email" type="email" required maxlength="254" autocomplete="email"></label></div><label>Comment<textarea name="body" required minlength="5" maxlength="3000" rows="5">{{ old('body') }}</textarea></label><div class="honeypot" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label></div><button class="button" type="submit">Submit for review</button></form>@elseif(!$preview)<p class="comment-notice">Comments are closed for this article.</p>@endif</section></div></div></article>
+</aside><div class="share-links">
+    <strong>Share this article</strong>
+    <x-contact-icon-link icon="facebook" :href="'https://www.facebook.com/sharer/sharer.php?u='.rawurlencode($post->public_url)" label="Share on Facebook" rel="noopener noreferrer" target="_blank" />
+    <x-contact-icon-link icon="linkedin" :href="'https://www.linkedin.com/sharing/share-offsite/?url='.rawurlencode($post->public_url)" label="Share on LinkedIn" rel="noopener noreferrer" target="_blank" />
+    <x-contact-icon-link icon="email" :href="'mailto:?subject='.rawurlencode($post->title).'&body='.rawurlencode($post->public_url)" label="Share by email" />
+</div>
+@if($comments !== null)
+<section id="comments" class="public-comments" aria-labelledby="comments-heading">
+    <h2 id="comments-heading">A Space for Conversation</h2>
+    @if(session('comment_success'))
+        <p class="notice success" role="status">{{ session('comment_success') }}</p>
+    @endif
+    <x-feedback />
+    @forelse($comments as $comment)
+        <article>
+            <strong>{{ $comment->name }}</strong>
+            <time datetime="{{ $comment->created_at->toIso8601String() }}">{{ $comment->created_at->timezone('Asia/Kolkata')->format('d M Y') }}</time>
+            <p>{{ $comment->body }}</p>
+        </article>
+    @empty
+        <p>No approved comments yet.</p>
+    @endforelse
+    {{ $comments->links() }}
+    @unless($preview)
+        <form method="post" action="{{ route('blog.comment', $post->slug) }}">
+            @csrf
+            <h3>Leave a comment</h3>
+            <p class="comment-notice">Please do not post sensitive personal or clinical details. Comments are reviewed before appearing. Your email stays private.</p>
+            <div class="field-grid">
+                <label>Your name<input name="name" required maxlength="100" autocomplete="name" value="{{ old('name') }}" @error('name') aria-invalid="true" @enderror></label>
+                <label>Email (not published)<input name="email" type="email" required maxlength="254" autocomplete="email" @error('email') aria-invalid="true" @enderror></label>
+            </div>
+            <label>Comment<textarea name="body" required minlength="5" maxlength="3000" rows="5" @error('body') aria-invalid="true" @enderror>{{ old('body') }}</textarea></label>
+            <div class="honeypot" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
+            <button class="button" type="submit">Submit Comment</button>
+        </form>
+    @endunless
+</section>
+@endif
+</div></div></article>
 @if($related->isNotEmpty())<section class="related"><p class="eyebrow">CONTINUE EXPLORING</p><h2>A little more to reflect on.</h2><div class="related-grid">@foreach($related as $p)<a href="{{ $p->public_url }}"><h3>{{ $p->title }}</h3><p>{{ $p->author->name }} · {{ $p->published_at->timezone('Asia/Kolkata')->format('d M Y') }}</p><span>Read article ↗</span></a>@endforeach</div></section>@endif
 @endsection

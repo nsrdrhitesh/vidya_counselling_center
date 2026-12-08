@@ -6,7 +6,7 @@
     <meta name="robots" content="noindex,nofollow,noarchive">
     <title>@yield('title') · Vidya Counseling Centre</title>
     <link rel="icon" type="image/png" href="{{ asset('images/vidya-logo.png') }}">
-    <link rel="stylesheet" href="{{ asset('css/account.css') }}?v=editorial-20261105">
+    <link rel="stylesheet" href="{{ asset('css/account.css') }}?v=20261208">
     <script defer src="{{ asset('js/account.js') }}?v=editorial-20261105"></script>
 </head>
 <body>

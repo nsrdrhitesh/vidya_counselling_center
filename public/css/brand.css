@@ -1,0 +1,22 @@
+:root {
+    --brand-primary: #2977A4;
+    --brand-primary-dark: #205F86;
+    --brand-secondary: #78ACCA;
+    --brand-accent: #92BFD8;
+    --brand-sky: #D9EEFA;
+    --brand-navy: #2B3D51;
+    --surface-primary: #FFFFFF;
+    --surface-secondary: var(--brand-sky);
+    --surface-muted: #F4F8FB;
+    --text-primary: var(--brand-navy);
+    --text-secondary: #4C6073;
+    --border-subtle: #C6D8E5;
+    --control-border: #667E92;
+    --focus-ring: var(--brand-primary);
+    --on-brand: var(--surface-primary);
+    --on-dark: var(--brand-sky);
+    --link: var(--brand-primary-dark);
+    --shadow-rgb: 43 61 81;
+}
+
+::placeholder { color: var(--text-secondary); opacity: 1; }

@@ -39,8 +39,65 @@ class EditorialReleaseTest extends TestCase {
  public function test_metadata_changes_do_not_modify_article_lastmod():void {$p=$this->article();$time=$p->content_updated_at->toIso8601String();$this->actingAs($p->author);$this->put('/admin/blogs/'.$p->id,$this->payload($p,['status'=>'published','seo_title'=>'New metadata']))->assertRedirect();$this->assertSame($time,$p->fresh()->content_updated_at->toIso8601String());}
  public function test_seo_canonical_and_sitemap_exclusions():void {$p=$this->article(['noindex'=>true]);$this->get('/blog/'.$p->slug)->assertSee('noindex,follow')->assertSee('rel="canonical"',false);$this->get('/sitemap.xml')->assertDontSee($p->public_url);$p->update(['noindex'=>false,'canonical_url'=>'https://example.test/original']);$this->get('/sitemap.xml')->assertDontSee($p->public_url);}
  public function test_comments_pending_privacy_and_disabled_guard():void {$p=$this->article(['comments_enabled'=>true]);$this->post('/blog/'.$p->slug.'/comments',['name'=>'Reader','email'=>'private@example.test','body'=>'A thoughtful comment'])->assertRedirect();$c=Comment::firstOrFail();$this->assertSame('pending',$c->status);$this->get('/blog/'.$p->slug)->assertDontSee('A thoughtful comment')->assertDontSee('private@example.test');$c->update(['status'=>'approved']);$this->get('/blog/'.$p->slug)->assertSee('A thoughtful comment')->assertDontSee('private@example.test');$p->update(['comments_enabled'=>false]);$this->post('/blog/'.$p->slug.'/comments',[])->assertNotFound();}
- public function test_comment_html_honeypot_validation_and_throttle():void {$p=$this->article(['comments_enabled'=>true]);$url='/blog/'.$p->slug.'/comments';$data=['name'=>'Reader','email'=>'r@example.test','body'=>'<script>alert(1)</script>'];$this->post($url,$data)->assertSessionHasErrors('body');$this->post($url,array_merge($data,['website'=>'spam']))->assertSessionHasErrors('website');$this->post($url,['name'=>''])->assertSessionHasErrors();$this->post($url,$data)->assertStatus(429);}
+ public function test_comment_html_honeypot_validation_and_throttle():void {$p=$this->article(['comments_enabled'=>true]);$url='/blog/'.$p->slug.'/comments';$data=['name'=>'Reader','email'=>'r@example.test','body'=>'<script>alert(1)</script>'];$this->post($url,$data)->assertSessionHasErrors('body');$this->post($url,array_merge($data,['website'=>'spam']))->assertSessionHasErrors('website');$this->post($url,['name'=>''])->assertSessionHasErrors(['name','email','body']);$this->post($url,$data)->assertStatus(429);}
  public function test_comment_moderation_bulk_authorized_and_recoverable():void {$p=$this->article();$c=Comment::create(['post_id'=>$p->id,'name'=>'Reader','email'=>'r@example.test','body'=>'A useful comment','status'=>'pending']);$this->actingAs($this->staff('editor'));foreach(['approved','trash','restore'] as $action)$this->post('/admin/comments/moderate',['ids'=>[$c->id],'action'=>$action,'confirm'=>1])->assertRedirect();$this->assertSame('approved',$c->fresh()->status);}
+
+ public function test_articles_render_comments_only_when_enabled_and_hide_private_or_pending_data(): void
+ {
+  $closed = $this->article(['slug'=>'closed-post','comments_enabled'=>false]);
+  $empty = $this->article(['slug'=>'empty-post','comments_enabled'=>true]);
+  $open = $this->article(['slug'=>'open-post','comments_enabled'=>true]);
+  foreach ([$closed, $open] as $post) {
+   $post->comments()->create(['name'=>'Reader','email'=>'private@example.test','body'=>'An <old> approved comment.','status'=>'approved']);
+   $post->comments()->create(['name'=>'Reader','email'=>'private@example.test','body'=>'Pending comment text.','status'=>'pending']);
+  }
+  $this->get($closed->public_url)->assertOk()->assertDontSee('id="comments"', false)
+   ->assertDontSee('A Space for Conversation')->assertDontSee('No approved comments yet.')
+   ->assertDontSee('Comments are closed')->assertDontSee('Submit Comment')->assertDontSee('approved comment');
+  $this->post($closed->public_url.'/comments', ['name'=>'Reader','email'=>'private@example.test','body'=>'Direct closed submission'])->assertNotFound();
+  $this->get($empty->public_url)->assertOk()->assertSee('No approved comments yet.')
+   ->assertSee('name="name"', false)->assertSee('name="email"', false)->assertSee('name="body"', false)->assertSee('Submit Comment');
+  $this->get($open->public_url)->assertOk()->assertSee('An <old> approved comment.')->assertDontSee('<old>', false)
+   ->assertDontSee('Pending comment text.')->assertDontSee('private@example.test')->assertSee('Submit Comment');
+
+  $this->actingAs($closed->author);
+  $update = ['status'=>'published','language'=>'en'];
+  $this->put('/admin/blogs/'.$closed->id, $this->payload($closed, $update + ['comments_enabled'=>1]))->assertSessionHasNoErrors();
+  $this->get($closed->public_url)->assertSee('Submit Comment')->assertSee('An <old> approved comment.');
+  $this->put('/admin/blogs/'.$closed->id, $this->payload($closed->fresh(), $update))->assertSessionHasNoErrors();
+  $this->get($closed->public_url)->assertDontSee('id="comments"', false);
+  $this->get($open->public_url)->assertSee('Submit Comment');
+ }
+
+ public function test_comment_submit_rejects_bad_fields_without_flashing_email_and_deduplicates_retries(): void
+ {
+  $post = $this->article(['comments_enabled'=>true]);
+  $url = $post->public_url.'/comments';
+  $this->post($url, ['name'=>'','email'=>'private-invalid','body'=>str_repeat('x', 3001)])
+   ->assertRedirect($post->public_url.'#comments')->assertSessionHasErrors(['name','email','body'])
+   ->assertSessionMissing('_old_input.email');
+
+  $payload = ['name'=>'Reader','email'=>'private@example.test','body'=>'A new pending comment.'];
+  foreach ([1, 2] as $attempt) {
+   $this->post($url, $payload)->assertRedirect($post->public_url.'#comments')->assertSessionHas('comment_success');
+  }
+  $this->assertDatabaseCount('comments', 1);
+  $this->assertDatabaseHas('comments', ['post_id'=>$post->id,'status'=>'pending']);
+  $this->get($post->public_url)->assertSee('Your comment is awaiting moderation')
+   ->assertDontSee('A new pending comment.')->assertDontSee('private@example.test');
+ }
+
+ public function test_comments_post_enforces_csrf_on_the_web_route(): void
+ {
+  $post = $this->article(['comments_enabled'=>true]);
+  $this->app->instance('env', 'local');
+  $payload = ['name'=>'Reader','email'=>'private@example.test','body'=>'A valid protected comment.'];
+  $this->withSession(['_token'=>'comment-form-token']);
+  $this->post($post->public_url.'/comments', $payload)->assertStatus(419);
+  $this->assertDatabaseCount('comments', 0);
+  $this->post($post->public_url.'/comments', $payload + ['_token'=>'comment-form-token'])->assertRedirect();
+  $this->assertDatabaseCount('comments', 1);
+ }
  public function test_script_configuration_never_executes_and_activation_blocked():void {$p=$this->article();$this->actingAs($p->author);$data=['name'=>'Analytics','placement'=>'head','configuration'=>'{"provider":"google-analytics","measurement_id":"G-ABC123456"}','consent'=>'analytics','enabled'=>0];$this->post('/admin/blogs/'.$p->id.'/scripts',$data)->assertRedirect();$this->assertDatabaseHas('blog_scripts',['post_id'=>$p->id,'enabled'=>false]);$this->post('/admin/blogs/'.$p->id.'/scripts',array_merge($data,['enabled'=>1]))->assertSessionHasErrors('scripts');$this->get('/blog/'.$p->slug)->assertDontSee('googletagmanager');$this->get('/admin/blogs/'.$p->id.'/preview')->assertHeader('X-Robots-Tag','noindex, nofollow, noarchive')->assertDontSee('googletagmanager');}
  public function test_all_main_blade_screens_render():void {$p=$this->article();$this->actingAs($p->author);foreach(['/admin','/admin/users','/admin/users/create','/admin/users/'.$p->author_id,'/admin/users/'.$p->author_id.'/edit','/admin/blogs','/admin/blogs/create','/admin/blogs/'.$p->id,'/admin/blogs/'.$p->id.'/edit','/admin/comments','/admin/taxonomy/categories','/admin/taxonomy/tags'] as $path)$this->get($path)->assertOk();}
  public function test_new_staff_defaults_active_and_date_filters_use_ist():void {$u=$this->staff();$p=$this->article(['created_at'=>'2030-01-01 20:00:00']);$this->actingAs($u);$this->get('/admin/users/create')->assertSee('value="1" selected',false);$this->get('/admin/blogs?from=2030-01-02&to=2030-01-02')->assertSee($p->title);$this->get('/admin/blogs?from=2030-01-01&to=2030-01-01')->assertDontSee($p->title);}

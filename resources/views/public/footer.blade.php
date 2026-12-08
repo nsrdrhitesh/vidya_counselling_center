@@ -24,7 +24,7 @@
             <h2><a href="{{ route('contact') }}">Get in touch</a></h2>
             @if(($website['contact_verified']??'0')==='1')
                 <a href="tel:{{ $website['phone'] }}">{{ $website['phone'] }}</a>
-                <a href="mailto:{{ $website['email'] }}">{{ $website['email'] }}</a>
+                <x-contact-icon-link icon="email" :href="'mailto:'.$website['email']" :label="'Email '.$website['email']" />
                 <address>
                     @if(!empty($website['map_url']))
                         <a href="{{ $website['map_url'] }}" target="_blank" rel="noopener noreferrer">{{ $website['address'] }}</a>
@@ -37,7 +37,7 @@
             <div class="footer-social">
                 @foreach(['instagram'=>'Instagram','facebook'=>'Facebook'] as $key=>$label)
                     @if(\App\Services\WebsiteSettings::isSocialUrl($key, $website[$key] ?? ''))
-                        <a href="{{ $website[$key] }}" target="_blank" rel="noopener noreferrer" aria-label="{{ $label }}"><x-icon :name="$key" /></a>
+                        <x-contact-icon-link :icon="$key" :href="$website[$key]" :label="$label" target="_blank" rel="noopener noreferrer" />
                     @endif
                 @endforeach
                 @if(($website['whatsapp_verified']??'0')==='1' && !empty($website['whatsapp']))

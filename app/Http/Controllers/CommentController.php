@@ -3,13 +3,51 @@ namespace App\Http\Controllers;
 use App\Models\{Post,Comment,Activity};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 class CommentController extends Controller {
-    public function store(Request $r,string $slug) {
-        $p=Post::eligible()->where('slug',$slug)->firstOrFail(); abort_unless($p->comments_enabled,404);
-        $d=$r->validate(['name'=>['required','string','max:100'],'email'=>['required','email','max:254'],'body'=>['required','string','min:5','max:3000'],'website'=>['nullable','max:0']]);
-        if($d['body']!==strip_tags($d['body'])) return back()->withErrors(['body'=>'Use plain text without HTML.'])->withInput($r->except('email'));
-        Comment::create(['post_id'=>$p->id,'name'=>$d['name'],'email'=>mb_strtolower($d['email']),'body'=>$d['body'],'status'=>'pending']);
-        return redirect($p->public_url.'#comments')->with('success','Thank you. Your comment is awaiting moderation; it is not public yet.');
+    public function store(Request $request, string $slug)
+    {
+        $post = Post::eligible()->where('slug', $slug)->firstOrFail();
+        abort_unless($post->comments_enabled, 404);
+        $destination = $post->public_url.'#comments';
+
+        $plainText = function ($attribute, $value, $fail) {
+            if ($value !== strip_tags($value)) {
+                $fail('Use plain text without HTML.');
+            }
+        };
+        $validator = Validator::make($request->all(), [
+            'name' => ['bail', 'required', 'string', 'max:100', $plainText],
+            'email' => ['required', 'email', 'max:254'],
+            'body' => ['bail', 'required', 'string', 'min:5', 'max:3000', $plainText],
+            'website' => ['nullable', 'max:0'],
+        ]);
+
+        if ($validator->fails() && !$request->expectsJson()) {
+            $draft = array_filter($request->only('name', 'body'), 'is_string');
+            foreach ($draft as $field => $value) {
+                $draft[$field] = mb_substr($value, 0, $field === 'name' ? 100 : 3000);
+            }
+            return redirect($destination)->withErrors($validator)->withInput($draft);
+        }
+
+        $data = $validator->validate();
+        $comment = [
+            'name' => $data['name'],
+            'email' => mb_strtolower($data['email']),
+            'body' => $data['body'],
+            'status' => 'pending',
+        ];
+        DB::transaction(function () use ($post, $slug, $comment) {
+            $current = Post::eligible()->whereKey($post->id)->where('slug', $slug)->lockForUpdate()->firstOrFail();
+            abort_unless($current->comments_enabled, 404);
+
+            if (!$current->comments()->where($comment)->where('created_at', '>=', now()->subMinute())->exists()) {
+                $current->comments()->create($comment);
+            }
+        });
+
+        return redirect($destination)->with('comment_success', 'Thank you. Your comment is awaiting moderation; it is not public yet.');
     }
     public function index(Request $r) {
         $q=Comment::with('post'); if(in_array($r->status,['pending','approved','spam','trash'],true)) $q->where('status',$r->status);
