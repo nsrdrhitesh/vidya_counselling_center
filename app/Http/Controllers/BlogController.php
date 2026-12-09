@@ -1,6 +1,6 @@
 <?php
 namespace App\Http\Controllers;
-use App\Models\{Post,Category,Tag,Service};
+use App\Models\{Post,Category,Tag,Service,SocialInitiative};
 use App\Services\{ArticleContent,ArticleSchema};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\{DB,Gate};
@@ -32,5 +32,13 @@ class BlogController extends Controller {
         $response=response()->view('blog.show',compact('post','preview','related','comments','toc','schema','services','relatedServices'))->header('Cache-Control','private, no-store')->header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'");
         if($preview) $response->header('X-Robots-Tag','noindex, nofollow, noarchive'); return $response;
     }
-    public function sitemap() { $posts=Post::eligible()->where('noindex',false)->orderBy('id')->cursor()->filter(fn($p)=>$p->canonical===$p->public_url); return response()->view('blog.sitemap',compact('posts'))->header('Content-Type','application/xml; charset=UTF-8')->header('Cache-Control','no-cache'); }
+    public function sitemap()
+    {
+        $posts = Post::eligible()->where('noindex', false)->orderBy('id')->cursor()->filter(fn ($post) => $post->canonical === $post->public_url);
+        $initiatives = SocialInitiative::published()->whereNotNull('detailed_content')->with('media')->orderBy('id')
+            ->get()->filter(fn (SocialInitiative $item) => $item->hasDetails() && $item->isShowcaseReady());
+
+        return response()->view('blog.sitemap', compact('posts', 'initiatives'))
+            ->header('Content-Type', 'application/xml; charset=UTF-8')->header('Cache-Control', 'no-cache');
+    }
 }

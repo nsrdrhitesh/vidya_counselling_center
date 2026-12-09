@@ -1,6 +1,6 @@
 <?php
 namespace App\Http\Controllers;
-use App\Models\{Service,ClientStory,Review,Post,Media};
+use App\Models\{Service,ClientStory,Review,Post,Media,SocialInitiative};
 use App\Services\{WebsiteSettings,PublicSubmissions,CentreSchema};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -12,6 +12,8 @@ class CentreController extends Controller {
   $hero = Media::find($website['hero_media_id'] ?? null);
   return view('public.home', $this->data($r) + [
    'heroImage' => $hero?->isAvailable() ? $hero : null,
+   'initiatives' => SocialInitiative::published()->with('media')->orderBy('display_order')->orderBy('id')
+       ->get()->filter(fn (SocialInitiative $item) => $item->isShowcaseReady()),
    'founderImage' => Media::find($website['founder_media_id'] ?? null),
    'stories' => ClientStory::eligible()->with('media')->orderByDesc('featured')->orderBy('display_order')->limit(3)->get(),
    'reviews' => Review::eligible()->orderByDesc('featured')->orderBy('display_order')->limit(3)->get(),

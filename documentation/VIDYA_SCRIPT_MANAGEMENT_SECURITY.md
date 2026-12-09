@@ -1,0 +1,7 @@
+# Script Management security
+
+The module uses the existing active-administrator middleware and Laravel web CSRF protection. The admin UI displays code only in an escaped textarea. Mutations are recorded in the activity log without snippet contents. There is no public configuration API. Private previews, login, admin, media and sitemap routes are outside the public rendering allowlist.
+
+The server permits trusted JavaScript, supported script attributes and body noscript iframes or images. External source attributes require HTTPS and reject credentials. The renderer rebuilds supported tags from parsed attributes. Approved JavaScript still runs with ordinary page privileges and can modify the DOM or send data, so review executable code and set up applicable consent before enabling tracking. Provider credentials belong outside snippets. The older disabled blog-script feature remains separate.
+
+Existing CSP headers are retained. The article policy uses self-only scripts and forbids frames, so inline scripts, third-party scripts and noscript iframes can appear in targeted markup but remain blocked there until specifically authorized by deployment policy. For approved integrations use exact required origins and script hashes or a server-issued nonce, with provider-specific image, connection and frame directives as needed. A pasted static nonce is unsupported. [Google Tag Manager CSP guidance](https://developers.google.com/tag-platform/security/guides/csp)

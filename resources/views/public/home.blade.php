@@ -21,8 +21,12 @@
         @endif
     </div>
 </section>
-<section class="section container"><div class="section-heading split"><div><p class="eyebrow">HOW WE CAN HELP</p><h2>Support for where<br>you are right now.</h2></div><p>Life rarely follows a straight line. Explore a space for understanding, connection and thoughtful choices.</p></div>
-@include('public.service-cards')</section>
+@if($initiatives->isNotEmpty())
+    @include('public.initiative-slider')
+@endif
+@unless($heroImage)
+    @include('public.home-services')
+@endunless
 <section class="story-band">
     <div class="container story-grid">
         @if($founderImage)
@@ -58,10 +62,8 @@
 @endif
 @endsection
 
-@if($heroImage && $services->isNotEmpty())
+@if($heroImage)
     @section('main-end')
-        <div class="container hero-directory-bottom">
-            @include('public.hero-directory')
-        </div>
+        @include('public.home-services')
     @endsection
 @endif

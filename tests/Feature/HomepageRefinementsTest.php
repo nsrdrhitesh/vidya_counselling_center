@@ -24,8 +24,8 @@ class HomepageRefinementsTest extends TestCase
         $this->saveHero($first->id)->assertSessionHasNoErrors();
         $this->get('/admin/website')->assertOk()->assertSee('Selected hero person image')->assertSee('alt="Approved first portrait"', false);
         $withPhoto = $this->get('/')->assertOk()->assertSee($first->url, false)->getContent();
-        $this->assertSame(1, substr_count($withPhoto, 'How we can help'));
-        $this->assertMatchesRegularExpression('~hero-directory-bottom.*How we can help.*</main>\s*<footer~s', $withPhoto);
+        $this->assertSame(1, substr_count($withPhoto, 'id="home-services"'));
+        $this->assertMatchesRegularExpression('~id="home-services".*HOW WE CAN HELP.*Explore service.*</section>\s*</main>\s*<footer~s', $withPhoto);
         $this->assertStringNotContainsString('How we can help', strstr($withPhoto, '</section>', true));
         auth()->forgetGuards();
         $this->get($first->url)->assertOk()->assertHeader('Content-Type', 'image/png');
@@ -90,7 +90,9 @@ class HomepageRefinementsTest extends TestCase
 
     private function directoryIsInHero(): void
     {
-        $html = $this->get('/')->assertOk()->assertDontSee('hero-directory-bottom', false)->getContent();
+        $html = $this->get('/')->assertOk()->getContent();
+        $this->assertSame(1, substr_count($html, 'id="home-services"'));
+        $this->assertLessThan(strpos($html, 'class="story-band"'), strpos($html, 'id="home-services"'));
         $this->assertSame(1, substr_count($html, 'How we can help'));
         $this->assertStringContainsString('How we can help', strstr($html, '</section>', true));
     }
