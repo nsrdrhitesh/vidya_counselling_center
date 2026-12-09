@@ -30,6 +30,26 @@ class SocialInitiativesTest extends TestCase
             'media_id' => $second->id, 'display_order' => 1,
         ]))->assertRedirect()->assertSessionHasNoErrors();
         $detail = SocialInitiative::where('slug', 'community-outreach-2')->firstOrFail();
+        $snippet = 'window.initiativeTarget = true;';
+        $this->post('/admin/website-scripts', ['name' => 'Initiative target', 'content' => $snippet,
+            'placement' => 'body_end', 'scope' => 'selected', 'targets' => ['initiative:'.$detail->id],
+            'strategy' => 'normal', 'enabled' => 1, 'priority' => 10])->assertSessionHasNoErrors();
+        $this->get($detail->public_url)->assertOk()->assertSee($snippet, false);
+        $this->get('/')->assertDontSee($snippet, false);
+        $schemaRoute = '/admin/social-initiatives/'.$detail->id;
+        $published = array_replace($base, ['media_id' => $second->id, 'detailed_content' => $detail->detailed_content]);
+        $this->put($schemaRoute, $published + ['manual_schema' => '{'])->assertSessionHasErrors('manual_schema');
+        $this->put($schemaRoute, $published + ['manual_schema' => '{"@context":"https://schema.org","@type":"Organization"}'])
+            ->assertSessionHasErrors('manual_schema');
+        $schema = '{"@context":"https://schema.org","@type":"Article","headline":"Unique schema </script> text"}';
+        $this->put($schemaRoute, $published + ['manual_schema' => $schema])->assertSessionHasNoErrors();
+        $this->get('/admin/social-initiatives/'.$detail->id.'/edit')->assertOk()->assertSee($schema);
+        $this->get($detail->public_url)->assertSee('Unique schema \u003C', false)->assertDontSee('Unique schema </script>', false);
+        $this->get('/')->assertDontSee('Unique schema', false);
+        $this->put($schemaRoute, $published + ['manual_schema' => ''])->assertSessionHasNoErrors();
+        $this->assertNull($detail->fresh()->manual_schema);
+        $this->get($detail->public_url)->assertDontSee('Unique schema', false);
+
         $this->get('/admin/social-initiatives/'.$detail->id.'/edit')->assertOk()->assertSee('full second line', false)->assertSee('Replacement initiative image');
         auth()->forgetGuards();
 

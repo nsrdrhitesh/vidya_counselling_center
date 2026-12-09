@@ -1,90 +1,78 @@
 document.querySelectorAll('[data-initiative-slider]').forEach(slider => {
-    const viewport = slider.querySelector('.initiative-viewport');
-    const track = viewport.querySelector('.initiative-track');
-    const list = track.querySelector('.initiative-list');
+    const slides = [...slider.querySelectorAll('.initiative-slide')];
     const controls = slider.querySelector('.initiative-controls');
+    if (!controls) return;
+
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
     const pause = controls.querySelector('[data-initiative-pause]');
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let copy = null;
-    let cycle = 0;
-    let position = 0;
-    let previousTime = 0;
-    let manualUntil = 0;
-    let pointerDown = false;
-    let manuallyPaused = false;
-    let visible = !('IntersectionObserver' in window);
-    let frame = null;
+    const position = controls.querySelector('[data-initiative-position]');
+    let index = 0;
+    let timer;
+    let paused = false;
+    let pointer;
+    let running = true;
 
-    function refresh() {
-        const overflows = list.scrollWidth > viewport.clientWidth + 1;
-        controls.hidden = !overflows;
-        const loop = overflows && !reducedMotion.matches && list.children.length > 1;
-        pause.hidden = !loop;
-        if (loop && !copy) {
-            copy = list.cloneNode(true);
-            copy.setAttribute('aria-hidden', 'true');
-            copy.setAttribute('inert', '');
-            track.append(copy);
-        } else if (!loop && copy) {
-            copy.remove();
-            copy = null;
-        }
-        cycle = copy ? copy.offsetLeft - list.offsetLeft : 0;
-        position = viewport.scrollLeft;
-        if (visible && cycle && frame === null) {
-            frame = requestAnimationFrame(animate);
+    function canRotate() {
+        return running && !paused && !motion.matches && !document.hidden && !pointer &&
+            !slider.matches(':hover') && !slider.contains(document.activeElement);
+    }
+
+    function schedule() {
+        clearTimeout(timer);
+        pause.hidden = motion.matches;
+        if (canRotate()) {
+            timer = setTimeout(() => {
+                if (canRotate()) show(1);
+            }, 3000);
         }
     }
 
-    function animate(time) {
-        frame = null;
-        if (!visible || !cycle) {
-            previousTime = 0;
-            return;
-        }
-        const elapsed = previousTime ? Math.min(time - previousTime, 50) : 0;
-        previousTime = time;
-        if (pointerDown || manuallyPaused || time < manualUntil ||
-            slider.matches(':hover') || slider.contains(document.activeElement)) {
-            position = viewport.scrollLeft;
-        } else {
-            position = (position + elapsed * .027) % cycle;
-            viewport.scrollLeft = position;
-        }
-        frame = requestAnimationFrame(animate);
+    function show(step, manual = false) {
+        slides[index].hidden = slides[index].inert = true;
+        index = (index + step + slides.length) % slides.length;
+        slides[index].hidden = slides[index].inert = false;
+        position.setAttribute('aria-live', manual ? 'polite' : 'off');
+        position.textContent = (index + 1) + ' / ' + slides.length;
+        schedule();
     }
 
-    function navigate(direction) {
-        const first = list.firstElementChild;
-        if (!first) return;
-        manualUntil = performance.now() + 2500;
-        if (cycle && viewport.scrollLeft >= cycle) viewport.scrollLeft %= cycle;
-        const distance = first.getBoundingClientRect().width + parseFloat(getComputedStyle(list).columnGap || 0);
-        viewport.scrollBy({left: direction * distance, behavior: reducedMotion.matches ? 'instant' : 'smooth'});
-    }
-
-    controls.querySelector('[data-initiative-back]').onclick = () => navigate(-1);
-    controls.querySelector('[data-initiative-next]').onclick = () => navigate(1);
+    controls.querySelector('[data-initiative-back]').onclick = () => show(-1, true);
+    controls.querySelector('[data-initiative-next]').onclick = () => show(1, true);
     pause.onclick = () => {
-        manuallyPaused = !manuallyPaused;
-        pause.textContent = manuallyPaused ? 'Resume motion' : 'Pause motion';
+        paused = !paused;
+        pause.textContent = paused ? 'Play' : 'Pause';
+        schedule();
     };
-    viewport.addEventListener('pointerdown', () => { pointerDown = true; }, {passive: true});
-    for (const event of ['pointerup', 'pointercancel']) {
-        window.addEventListener(event, () => {
-            if (!pointerDown) return;
-            pointerDown = false;
-            manualUntil = performance.now() + 2500;
-        }, {passive: true});
+    for (const event of ['mouseenter', 'mouseleave', 'focusin']) slider.addEventListener(event, schedule);
+    slider.addEventListener('focusout', () => queueMicrotask(schedule));
+    slider.addEventListener('pointerdown', event => {
+        if (event.pointerType !== 'touch' || event.target.closest('a, button')) return;
+        pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        schedule();
+    });
+    slider.addEventListener('pointerup', event => {
+        if (pointer?.id !== event.pointerId) return;
+        const dx = event.clientX - pointer.x;
+        const dy = event.clientY - pointer.y;
+        pointer = undefined;
+        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) show(dx < 0 ? 1 : -1, true);
+        else schedule();
+    });
+    slider.addEventListener('pointercancel', () => { pointer = undefined; schedule(); });
+    function start() {
+        running = true;
+        motion.addEventListener('change', schedule);
+        document.addEventListener('visibilitychange', schedule);
+        schedule();
     }
-    viewport.addEventListener('wheel', () => { manualUntil = performance.now() + 2500; }, {passive: true});
-    reducedMotion.addEventListener('change', refresh);
-    new ResizeObserver(refresh).observe(viewport);
-    if ('IntersectionObserver' in window) {
-        new IntersectionObserver(([entry]) => {
-            visible = entry.isIntersecting;
-            refresh();
-        }).observe(viewport);
-    }
-    refresh();
+    window.addEventListener('pagehide', () => {
+        running = false;
+        pointer = undefined;
+        clearTimeout(timer);
+        motion.removeEventListener('change', schedule);
+        document.removeEventListener('visibilitychange', schedule);
+    });
+    window.addEventListener('pageshow', start);
+    controls.hidden = false;
+    start();
 });

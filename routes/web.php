@@ -27,6 +27,9 @@ Route::middleware(['auth','staff'])->prefix('admin')->group(function(){
  Route::resource('faqs',\App\Http\Controllers\FaqController::class);
  Route::resource('inquiries',\App\Http\Controllers\InquiryController::class)->only(['index','show','update','destroy']);
  Route::middleware('admin')->group(function(){
+ Route::patch('/website-scripts/{website_script}/status', [\App\Http\Controllers\WebsiteScriptController::class, 'status'])->name('website-scripts.status');
+ Route::resource('website-scripts', \App\Http\Controllers\WebsiteScriptController::class)->except('show');
+
  Route::resource('social-initiatives', \App\Http\Controllers\SocialInitiativeController::class)
      ->parameters(['social-initiatives' => 'initiative'])->except('show')->names('initiatives-admin');
  Route::post('/inquiries/{inquiry}/restore',[\App\Http\Controllers\InquiryController::class,'restore'])->name('inquiries.restore');

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\{Activity, Media, SocialInitiative};
+use App\Services\InitiativeSchema;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -59,6 +60,13 @@ class SocialInitiativeController extends Controller
                 }
             }],
             'detailed_content' => ['nullable', 'string', 'max:50000'],
+            'manual_schema' => ['nullable', 'string', 'max:12000', function ($attribute, $value, $fail) {
+                try {
+                    app(InitiativeSchema::class)->parse($value);
+                } catch (\InvalidArgumentException $exception) {
+                    $fail($exception->getMessage());
+                }
+            }],
             'is_published' => ['required', 'boolean'],
             'display_order' => ['nullable', 'integer', 'between:0,100000'],
         ]);
@@ -135,6 +143,12 @@ class SocialInitiativeController extends Controller
             return redirect($item->public_url, 301);
         }
 
-        return response()->view('public.initiative', ['initiative' => $item])->header('Cache-Control', 'private, no-store');
+        try {
+            $schema = app(InitiativeSchema::class)->parse($item->manual_schema);
+        } catch (\InvalidArgumentException) {
+            $schema = null;
+        }
+
+        return response()->view('public.initiative', ['initiative' => $item, 'initiativeSchema' => $schema])->header('Cache-Control', 'private, no-store');
     }
 }
