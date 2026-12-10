@@ -1,6 +1,6 @@
 {
-  "release": "3e38440a4f10f6aed0c3f9f8b621eb2b445a3cd6",
-  "manifest_sha256": "cfe3f59381ca2dbb88e0d032df5b35c462ddec80c38ae35c8b7bc1fb3dc1d6e2",
-  "artifact_commit": "49d73dd0036c6befdc7e0dc4446d915d0ca38e04",
-  "archive_sha256": "d0da3cab4ca58bb6affd8003a4f259f1de7601545c981eba8e685fc706576e7f"
+  "release": "91543c8527631cd48badc9b72138b85680139048",
+  "manifest_sha256": "8957e2cef94eb06a9ffc142612b28d11bc00caa5f00407add27b9a7bf7d426bd",
+  "artifact_commit": "11f3011c5de8dc82c1c907d87fcd4cfa1ba83589",
+  "archive_sha256": "db74ce2bee3fbb8ac4e8519b6db137aebd18b55fff8554ec185eb18f1e3f2d14"
 }
